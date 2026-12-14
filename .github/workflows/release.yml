@@ -17,7 +17,7 @@ jobs:
         shell: bash
         run: |
           curl -sSL -o vosk.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
-          unzip -q vosk.zip
+          if command -v unzip >/dev/null; then unzip -q vosk.zip; elif command -v 7z >/dev/null; then 7z x -y vosk.zip >/dev/null; else python -m zipfile -e vosk.zip .; fi
           tar czf assets/vosk-model-small-en-us-0.15.tar.gz vosk-model-small-en-us-0.15
           rm -rf vosk.zip vosk-model-small-en-us-0.15
       - run: node build/bundle-voice.js

@@ -101,6 +101,9 @@ function clampEvery(v) { const n = Number(v); if (!n || n <= 0) return n === 0 ?
 
 // ---------------- agent side ----------------
 const PANEL_TOOLS = new Set(['web_search', 'fetch_url', 'gmail_search', 'gmail_read', 'calendar_events', 'memory_read', 'memory_list', 'read_file', 'list_dir']);
+// v14-B start
+PANEL_TOOLS.add('research');
+// v14-B end
 const NO_PROJECT = new Set(['tell_main']);
 
 const PANEL_SHAPE = `{
@@ -130,12 +133,12 @@ function install(Agent) {
   };
 
   // ---------------- project chats ----------------
-  Agent.prototype.projectSend = function (pid, text, attachments) {
+  Agent.prototype.projectSend = function (pid, text, attachments, opts) {
     self = this;
     if (!this.hub.project(pid)) return;
     this.projQ = this.projQ || new Map(); this.projBusy = this.projBusy || new Set();
     if (!this.projQ.has(pid)) this.projQ.set(pid, []);
-    this.projQ.get(pid).push({ text, attachments });
+    this.projQ.get(pid).push({ text, attachments, study: !!(opts && opts.study) }); // v14-C
     this._projDrain(pid);
   };
   Agent.prototype.projectBusy = function (pid) { return !!(this.projBusy && this.projBusy.has(pid)); };
@@ -155,7 +158,7 @@ function install(Agent) {
       setTimeout(() => this._projDrain(pid), 0);
     }
   };
-  Agent.prototype._projTurn = async function (pid, { text, attachments }, lane, emit) {
+  Agent.prototype._projTurn = async function (pid, { text, attachments, study }, lane, emit) {
     const s = this.store.getSettings();
     const p = this.hub.project(pid);
     if (!s.apiKey) { emit({ type: 'error', message: 'Orbit needs a brain first. Open Settings and add your base URL, API key and model.' }); return; }
@@ -163,16 +166,22 @@ function install(Agent) {
     let content = text;
     if (attachments && attachments.length) content = [{ type: 'text', text: (text || 'Look at this.') + this.saveAttachments(attachments) }, ...attachments.map(a => ({ type: 'image_url', image_url: { url: require('./tools').shrinkImage(a.dataUrl) } }))];
     const msg = { role: 'user', content, ui: true, id: uid(), at: Date.now() };
+    if (study) msg.study = true; // v14-C
     append(msg);
     emit({ type: 'user_message', id: msg.id, text, images: (attachments || []).map(a => a.dataUrl) });
     this.hub.updateProject(pid, { updated: Date.now() });
     const laneObj = { id: lane, project: pid };
     const tier = p && p.tier ? this.tierSettings(p.tier) : null; // a project can pin its own model tier
     const pickProj = () => { const now = this.hub.project(pid) || p; const t = now && now.tier !== undefined && now.tier !== '' ? this.tierSettings(now.tier) : null; const st = this.store.getSettings(); return t ? { settings: t.settings, model: t.model } : { settings: st, model: st.model }; };
+    // v14-A start: recall memory for this request; keep the project's plan pinned
+    this._turnStart(lane);
+    const recall = await this._recallBlock(text);
+    // v14-A end
     const res = await this._loop({
       lane, emit, settings: tier ? tier.settings : undefined, pick: pickProj,
-      system: () => this._systemPrompt('main') + projectSection(this.hub.project(pid) || p, this.hub),
-      context: () => this._contextMessages(this.hub.thread(pid), 50, undefined, 'proj-' + pid),
+      system: () => this._systemPrompt('main') + projectSection(this.hub.project(pid) || p, this.hub) + (study ? require('./study').STUDY_PROMPT : ''), // v14-C
+      effort: study ? 'deep' : undefined, // v14-C
+      context: () => this._withPlan(this.constructor.withRecall(this._contextMessages(this.hub.thread(pid), 50, undefined, 'proj-' + pid), recall, text), lane), // v14-A: recall + plan
       append,
       tools: buildTools(this, laneObj),
       schemas: schemasFor(n => !NO_PROJECT.has(n)),
@@ -183,6 +192,7 @@ function install(Agent) {
     const assistant = { role: 'assistant', content: res.text, ui: true, at: Date.now(), id: res.msgId };
     append(assistant);
     emit({ type: 'assistant_end', id: res.msgId, text: res.text });
+    this._autoSave && this._autoSave({ kind: `project "${(p && p.name) || pid}"`, user: text, reply: res.text }); // v14-A
     this.hub.updateProject(pid, { updated: Date.now(), last: res.text.replace(/[#*_`>]/g, '').slice(0, 160) });
     this.emit({ type: 'projects_changed' });
     if (this.viewScope !== pid) this.postUpdate({ kind: 'project', title: p.name, text: res.text, target: { project: pid } });
@@ -202,7 +212,7 @@ function install(Agent) {
     const thread = [{ role: 'user', content: `Panel on the user's Home: "${p.title}"\nWhat it should show: ${p.prompt}\n${p.data ? `Last values (replace them with fresh ones): ${JSON.stringify(p.data).slice(0, 1500)}\n` : ''}\nGather current, real values with your tools. Then reply with ONLY one JSON object (no prose, no code fence) in this shape:\n${PANEL_SHAPE}\nPick the kind that fits: one number = stat, a few items = list, a goal or countdown = progress, a short brief = text. Never invent values; if a value can't be found, say so in "sub".` }];
     try {
       const res = await this._loop({
-        lane, emit: () => {},
+        lane, emit: (e) => { if (e.type === 'model_switch') this.emit({ ...e, lane }); }, // v14-A: a backup model is reported here too
         system: () => `You fill in a glanceable panel on ${s.userName || 'the user'}'s Home screen in Orbit. Be fast: use the fewest tool calls, several at once when they don't depend on each other. Values must be real and current. Keep every string short; a panel is read in two seconds.\nNow: ${new Date().toString()}\n\nAbout the user:\n${(this.store.readMemory('USER.md') || '').slice(0, 1500)}`,
         context: () => thread, append: (m) => thread.push(m),
         tools: buildTools(this, { id: lane }),

@@ -213,7 +213,16 @@
   const GLOBAL = new Set(['tasks_changed', 'memory_changed', 'speak', 'panels_changed', 'projects_changed', 'updates_changed']);
   api.on('agent:event', (e) => {
     if (e.type === 'computer_log' || e.type === 'sandbox_state') { window.__sbEvent && window.__sbEvent(e); return; }
-    if (e.type === 'model_switch') { toast(e.reason === 'picked' ? `Now using ${e.model}. The task carries on from where it was.` : `${e.from} isn't answering right now, so ${N()} switched to ${e.model}.`); return; }
+    // v14-A start: a toast for every switch to a backup model (main chat, projects, background tasks,
+    // panels and Orbiter), shown once per pair of models a minute so a long task doesn't repeat it.
+    if (e.type === 'model_switch') {
+      const who = e.orbiter ? 'Orbiter' : e.project ? 'This project' : N();
+      const k = `${who}|${e.from}>${e.model}>${e.reason || ''}`; const seen = window.__mswitch || (window.__mswitch = new Map());
+      if (e.reason !== 'picked' && Date.now() - (seen.get(k) || 0) < 60000) return; seen.set(k, Date.now());
+      toast(e.reason === 'picked' ? `Now using ${e.model}. The task carries on from where it was.` : e.reason === 'cooldown' ? `${e.from} hit a limit a few minutes ago, so ${who} is using ${e.model} for now.` : `${e.from} isn't answering right now, so ${who} switched to ${e.model}.`);
+      return;
+    }
+    // v14-A end
     if (e.type === 'models_changed') { paintModelChip(); return; }
     if (e.type === 'thread_reset') { if (e.scope === scope) openScope(scope); return; }
     if (e.type === 'orbiter_answered') { $('#orbAsk')?.classList.remove('show'); return; }
@@ -301,6 +310,8 @@
         if (e.image) { const img = document.createElement('img'); img.className = 'step-shot'; img.src = e.image; s.det.after(img); }
         if (e.file) { placeBeforeThinking(fileCard(e.file)); scrollDown(true); }
         if (e.report) { placeBeforeThinking(reportCard(e.report)); scrollDown(true); }
+        if (e.card && window.OrbitStudy) { placeBeforeThinking(window.OrbitStudy.card(e.card)); scrollDown(true); } // v14-C
+        if (e.checkpoint && window.OrbitCheckpoints) OrbitCheckpoints.chip(s.st, e.checkpoint); // v14-E
         break;
       }
       case 'approval': {
@@ -373,7 +384,8 @@
     if (busy && !input.value.trim()) { scope === 'main' ? api.stop() : api.projects.stop(scope); return; }
     const text = input.value.trim();
     if (!text && !attachments.length) return;
-    if (scope === 'main') api.send(text, attachments); else api.projects.send(scope, text, attachments);
+    const sOpts = window.OrbitStudy ? window.OrbitStudy.opts() : undefined; // v14-C: Study Mode flag
+    if (scope === 'main') api.send(text, attachments, sOpts); else api.projects.send(scope, text, attachments, sOpts);
     input.value = ''; attachments = []; renderAttachments(); autosize();
   });
   $$('#chips .chip').forEach(c => c.onclick = () => { input.value = c.textContent; $('#composer').requestSubmit(); });
@@ -487,6 +499,9 @@
     if (view === 'orbiter') { orbFrame($('#orbiterFrame'), 'orbiter.html'); setTimeout(() => { try { $('#orbiterFrame').contentWindow.postMessage({ type: 'focus' }, '*'); } catch {} }, 80); }
   }
   $$('.rail-btn').forEach(b => b.onclick = () => show(b.dataset.view, b.dataset.view === 'chat' ? { scope: 'main' } : {}));
+  // v14-D start
+  window.orbitShow = show;
+  // v14-D end
   // ---------- Orbiter, inside this window ----------
   function orbFrame(frame, src, session) {
     const want = src + (session ? (src.includes('?') ? '&' : '?') + 'session=' + encodeURIComponent(session) : '');
@@ -544,6 +559,8 @@
       if (m.role === 'user') {
         const imgs = Array.isArray(m.content) ? m.content.filter(p => p.type === 'image_url').map(p => p.image_url.url) : [];
         addUser(msgText(m), imgs, m.via, m.side ? null : m.id);
+      } else if (m.role === 'tool' && m.card && window.OrbitStudy) { // v14-C: whiteboard / canvas cards
+        const el = newTurn(); $('.thinking', el).remove(); $('.body', el).appendChild(window.OrbitStudy.card(m.card, { history: true }));
       } else if (m.role === 'tool' && reportFromText(m.content)) {
         const el = newTurn(); $('.thinking', el).remove(); $('.body', el).appendChild(reportCard(reportFromText(m.content)));
       } else if (m.role === 'tool' && fileFromText(m.content)) {
@@ -553,6 +570,7 @@
   }
   async function openScope(next) {
     scope = next || 'main';
+    if (window.OrbitStudy) window.OrbitStudy.setScope(scope); // v14-C
     $('#messages').innerHTML = ''; segs.clear(); steps.clear(); laneTurns.clear(); turn = null;
     document.body.classList.toggle('in-project', scope !== 'main');
     $('#drawer').classList.remove('open');
@@ -638,6 +656,10 @@
 
   // ---------- settings ----------
   const FIELDS = ['assistantName', 'interfaceStyle', 'sandboxRamGb', 'orbitVoice', 'orbitStt', 'orbitTts', 'orbitPhononVoice', 'orbitWinVoice', 'orbitPauseMs', 'liveEngine', 'liveGeminiVoice', 'liveOpenaiVoice', 'baseUrl', 'model', 'fastModel', 'voiceModel', 'browserChannel', 'phoneWhen', 'phoneIdleMinutes', 'ntfyServer', 'transcribeModel', 'userName', 'approvalMode', 'dailyTokenCap', 'contextBudget', 'maxSteps', 'chatThinking', 'orbiterThinking', 'orbiterHandoffMode', 'hotkey', 'maxWorkers', 'imageModel', 'imageBaseUrl', 'googleClientId', 'visionModel'];
+  // v14-D start
+  FIELDS.push('pptTemplate');
+  $('#pptTemplatePick') && ($('#pptTemplatePick').onclick = async () => { const f = await api.artifacts.pickTemplate(); if (f && typeof f === 'string') { const el = $('#s-pptTemplate'); el.value = f; el.dispatchEvent(new Event('input', { bubbles: true })); } });
+  // v14-D end
   const TOGGLES = ['sandboxOn', 'autoUpdate', 'talkFirst', 'autoCall', 'orbitGpu', 'wakeOpensLive', 'voiceReplies', 'closeToTray', 'startWithWindows', 'wakeWord', 'ntfyEnabled', 'telegramEnabled', 'osintBeta'];
   // Edits you haven't saved yet survive any refresh of this screen (a new ntfy topic,
   // Telegram pairing, Google connect...). Before, those refreshes wiped the whole form.
@@ -652,6 +674,9 @@
     TOGGLES.forEach(f => { $('#s-' + f).checked = !!settings[f]; });
     $('#s-apiKey').value = '';
     for (const k of ['googleClientSecret', 'netlifyToken', 'imageApiKey', 'hibpKey']) { $('#k-' + k).value = ''; $('#k-' + k + 'State').textContent = settings['has_' + k] ? `Saved and encrypted (${settings[k + 'Preview']}).` : ''; }
+    // v14-B start
+    for (const k of ['braveSearchKey', 'tavilyKey', 'serperKey']) { const el = $('#k-' + k); if (!el) continue; el.value = ''; $('#k-' + k + 'State').textContent = settings['has_' + k] ? `Saved and encrypted (${settings[k + 'Preview']}).` : ''; }
+    // v14-B end
     $('#googleState').textContent = settings.has_googleRefresh ? `Connected as ${settings.googleEmail || 'your account'}.` : 'Not connected.';
     $('#googleState').style.color = settings.has_googleRefresh ? 'var(--ok)' : '';
     $('#googleDisconnect').style.display = settings.has_googleRefresh ? '' : 'none';
@@ -918,6 +943,9 @@
     }
     const tg = $('#s-telegramToken').value.trim(); if (tg) out.telegramToken = tg;
     for (const k of ['liveGeminiKey', 'liveOpenaiKey', 'googleClientSecret', 'netlifyToken', 'imageApiKey', 'hibpKey']) { const v = $('#k-' + k).value.trim(); if (v) out[k] = v; }
+    // v14-B start
+    for (const k of ['braveSearchKey', 'tavilyKey', 'serperKey']) { const el = $('#k-' + k); const v = el && el.value.trim(); if (v) out[k] = v; }
+    // v14-B end
     const prevTts = settings.orbitTts || 'auto', prevStt = settings.orbitStt || 'moonshine';
     try { settings = await api.saveSettings(out); document.body.classList.toggle('osint-on', !!settings.osintBeta); }
     catch (e) { toast(`Couldn't save settings: ${String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`); throw e; }

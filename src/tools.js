@@ -19,10 +19,17 @@ const TOOL_SCHEMAS = [
   fn('sandbox_share', 'Sandbox only: ask the user to let the sandbox use a folder or drive on their PC (e.g. D:\\Projects, or E:\\ for a pen drive they just plugged in). mode: read (look only), ask (look, and you copy changes back with sandbox_apply after they approve), full (edit in place). Returns the path inside the sandbox.', { path: { type: 'string' }, mode: { type: 'string', enum: ['read', 'ask', 'full'] }, why: { type: 'string', description: 'One short line on why you need it.' } }, ['path', 'mode']),
   fn('sandbox_apply', 'Sandbox only: copy a file or folder you made in the sandbox to the user\'s real PC (into a shared folder or anywhere they approve). from: a sandbox path like /home/orbit/work/out.pdf; to: a Windows path like E:\\out.pdf.', { from: { type: 'string' }, to: { type: 'string' } }, ['from', 'to']),
   fn('sandbox_cleanup', 'Sandbox only: clear old scratch files, caches and temp files to keep the sandbox small. Never touches shared folders.', {}),
+  // v14-E start
+  ...require('./checkpoints').FILE_SCHEMAS,
+  // v14-E end
   fn('read_file', 'Read a text file from disk.', { path: { type: 'string' } }, ['path']),
   fn('write_file', 'Create or overwrite a text file. Relative paths go in Orbit\'s working folder.', { path: { type: 'string' }, content: { type: 'string' } }, ['path', 'content']),
   fn('list_dir', 'List a folder\'s contents with sizes.', { path: { type: 'string' } }, ['path']),
-  fn('web_search', 'Search the web. Returns titles, links and snippets.', { query: { type: 'string' } }, ['query']),
+  // v14-B start
+  fn('web_search', 'Quick web search across several engines at once (DuckDuckGo, Bing, Brave, Mojeek), merged and ranked. Returns titles, links, dates and snippets. Use operators: "exact phrase", site:gov.in, -exclude. For a question that needs facts checked, use research instead.', { query: { type: 'string' }, recent: { type: 'boolean', description: 'Favour recent pages (news, prices, releases).' }, site: { type: 'string', description: 'Only this site, e.g. ncert.nic.in.' } }, ['query']),
+  fn('research', 'Deep web research for a question: runs 3-5 sharp queries over several engines plus Wikipedia, ranks sources by agreement, authority and recency, reads the top pages and returns only the relevant passages with URLs and dates, in ~25s. Plan the queries yourself: official sources first, operators (site:, "quotes", -exclusion), year terms for recent things. Pages that need JavaScript come back as needs_browser.', { question: { type: 'string', description: 'What you need to find out, in full.' }, queries: { type: 'array', items: { type: 'string' }, description: '3 to 5 sharp search queries (your plan).' }, recent: { type: 'boolean', description: 'Favour recent pages.' }, sites: { type: 'array', items: { type: 'string' }, description: 'Official sites to search first, e.g. ["cbse.gov.in"].' } }, ['question']),
+  fn('download_file', 'Download a file (PDF, DOCX, PPTX, XLSX, ZIP, image) and verify it really is that file: checks the bytes (not an HTML error or login page), the size, and that page 1 matches expected_title. If the plain download gets a web page, it retries through the signed-in browser. Only call it downloaded when the result says VERIFIED or SAVED; otherwise report the reason it gives.', { url: { type: 'string' }, expected_title: { type: 'string', description: 'Title or topic the file should have, e.g. "JEE Main 2026 Information Bulletin".' }, type: { type: 'string', description: 'Expected type: pdf, docx, pptx, xlsx, zip, image.' }, folder: { type: 'string', description: 'Where to save. Default: the project files folder, else Downloads\\Orbit.' }, filename: { type: 'string' } }, ['url']),
+  // v14-B end
   fn('fetch_url', 'Download a web page and return its readable text.', { url: { type: 'string' } }, ['url']),
   fn('open', 'Open a URL in the browser, or a file, folder or app on this computer.', { target: { type: 'string' } }, ['target']),
   fn('screenshot', 'Take a screenshot of the main screen so you can see what is on it.', {}),
@@ -130,6 +137,12 @@ const TOOL_SCHEMAS = [
   }, ['task']),
   fn('project_brief', 'Replace this project\'s brief (its standing memory: goal, decisions, files, open threads). Send the whole brief in markdown. Only works inside a project chat.', { content: { type: 'string' } }, ['content']),
 ];
+// v14-A start: personal agent core tools (memory_search, correction_save, plan_set, plan_update)
+TOOL_SCHEMAS.push(...require('./personal-core').CORE_SCHEMAS);
+// v14-A end
+// v14-C start: Study Mode tools (notebook, math_check, whiteboard, canvas)
+TOOL_SCHEMAS.push(...require('./study').STUDY_SCHEMAS);
+// v14-C end
 
 const RISKY = /\b(rm|rmdir|rd|del|erase|Remove-Item|ri|format|diskpart|shutdown|Restart-Computer|Stop-Computer|Stop-Process|taskkill|kill|reg\s+(delete|add)|Set-ItemProperty|Set-ExecutionPolicy|mv|move|Move-Item|Rename-Item|ren|git\s+push|git\s+reset|npm\s+(i|install|uninstall)|pip\s+(install|uninstall)|winget|choco|Invoke-WebRequest|iwr|curl|wget|Send-MailMessage|New-Service|sc\s+delete|icacls|takeown|cipher|bcdedit|schtasks)\b|>\s*[^&|]/i;
 
@@ -175,13 +188,22 @@ function htmlToText(html) {
 const { Browser } = require('./browser');
 const docs = require('./docs');
 const { buildOsint, OSINT_SCHEMAS } = require('./osint');
+// v14-B start
+const search = require('./search');
+const download = require('./download');
+// v14-B end
 
 // Orbit's own tools plus whatever is switched on: Osint (beta) and the user's connectors.
 function allSchemas(agent) {
   const s = agent.store.getSettings();
   const sbReady = !!(s.sandboxOn && agent.sandbox && agent.sandbox.lastStatus && agent.sandbox.lastStatus.state === 'ready');
   const base = sbReady ? TOOL_SCHEMAS : TOOL_SCHEMAS.filter(t => !/^sandbox_/.test(t.function.name));
-  return [...base, ...(s.osintBeta ? OSINT_SCHEMAS : []), ...(agent.connectors ? agent.connectors.schemas() : [])];
+  // v14-D start
+  const v14D = [...require('./workspace').SCHEMAS, ...require('./artifacts').SCHEMAS];
+  // v14-D end
+  // v14-A start: the model never sees two names for one job
+  return require('./capabilities').hideAliases([...base, ...v14D, ...(s.osintBeta ? OSINT_SCHEMAS : []), ...(agent.connectors ? agent.connectors.schemas() : [])]);
+  // v14-A end
 }
 const { WinUI } = require('./winui');
 
@@ -226,6 +248,9 @@ function buildTools(agent, lane = { id: 'main' }) {
       return snap.replace(/\nURL: \S+/, (u) => `${u}\nSaved login for this site: ${l.map(x => `id ${x.id} (${x.username || 'no username'})`).join(', ')}. Use browser_login to sign in.`);
     } catch { return snap; }
   };
+  // v14-B start
+  const searchKeys = () => { const s = store.getSettings(); return { braveSearchKey: s.braveSearchKey, tavilyKey: s.tavilyKey, serperKey: s.serperKey }; };
+  // v14-B end
   const tools = {
     async show_report({ title, summary, markdown }) {
       const info = { title: String(title || 'Report').slice(0, 120), summary: String(summary || '').slice(0, 300), markdown: String(markdown || '').slice(0, 60000) };
@@ -267,7 +292,7 @@ function buildTools(agent, lane = { id: 'main' }) {
       }
       if (sbOn() && where !== 'windows') {
         let dir = cwd && !isLinuxPath(cwd) ? sb.toSandbox(expand(cwd, os.homedir())) : cwd;
-        if (!dir) { dir = sb.scratchFor(lane.id); await sb.wsl(['-d', 'orbit', '--', 'mkdir', '-p', dir], { timeout: 20000 }); }
+        if (!dir) { dir = sb.scratchFor(lane.id); await sb.wsl(['-d', sb.distro || 'orbit', '--', 'mkdir', '-p', dir], { timeout: 20000 }); } // v14-E: sb.distro
         const r = await sb.run(command, { cwd: dir, timeout: Math.min(Number(timeout_sec) || 120, 1800) * 1000 });
         let out = r.out; if (out.length > 12000) out = out.slice(0, 6000) + '\n…[output trimmed]…\n' + out.slice(-5000);
         return `exit code ${r.code} (sandbox, in ${dir})\n${out.trim() || '(no output)'}`;
@@ -312,6 +337,12 @@ function buildTools(agent, lane = { id: 'main' }) {
         if (!ok) return 'The user declined. The file was not written.';
       }
       fs.mkdirSync(path.dirname(full), { recursive: true });
+      // v14-E start: keep an undo checkpoint for files on the PC (not the sandbox's own files)
+      if (agent.checkpoints && !rp.sandbox) {
+        const { checkpoint } = await agent.checkpoints.guard('write', full, { lane: lane.id, tool: 'write_file' }, () => fs.writeFileSync(full, content));
+        return { text: `Saved ${full} (${Buffer.byteLength(content)} bytes).${checkpoint && checkpoint.skipped ? ' (' + checkpoint.note + ')' : ''}`, checkpoint };
+      }
+      // v14-E end
       fs.writeFileSync(full, content);
       return `Saved ${full} (${Buffer.byteLength(content)} bytes).`;
     },
@@ -338,6 +369,12 @@ function buildTools(agent, lane = { id: 'main' }) {
         if (!ok) return 'The user declined. Nothing was copied.';
       }
       fs.mkdirSync(path.dirname(dest), { recursive: true });
+      // v14-E start: undo checkpoint for what the copy creates or replaces on the PC
+      if (agent.checkpoints) {
+        const { checkpoint } = await agent.checkpoints.guard('copy', dest, { lane: lane.id, tool: 'sandbox_apply' }, () => fs.cpSync(src, dest, { recursive: true, force: true }));
+        return { text: `Copied to ${dest}.${checkpoint && checkpoint.skipped ? ' (' + checkpoint.note + ')' : ''}`, checkpoint };
+      }
+      // v14-E end
       fs.cpSync(src, dest, { recursive: true, force: true });
       return `Copied to ${dest}.`;
     },
@@ -348,6 +385,9 @@ function buildTools(agent, lane = { id: 'main' }) {
       return `Cleaned up. ${freed} MB freed.`;
     },
 
+    // v14-E start
+    ...require('./checkpoints').fileTools({ agent, lane, resolvePath, needApproval }),
+    // v14-E end
     async list_dir({ path: p }) {
       const { full } = await resolvePath(p, os.homedir(), false);
       const items = fs.readdirSync(full, { withFileTypes: true }).slice(0, 300).map(d => {
@@ -358,22 +398,24 @@ function buildTools(agent, lane = { id: 'main' }) {
       return `${full}\n${items.join('\n') || '(empty)'}`;
     },
 
-    async web_search({ query }) {
-      const r = await fetch('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query), {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36' },
-      });
-      const html = await r.text();
-      const results = [];
-      const re = /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g;
-      let m;
-      while ((m = re.exec(html)) && results.length < 8) {
-        let url = m[1];
-        const u = url.match(/uddg=([^&]+)/);
-        if (u) url = decodeURIComponent(u[1]);
-        results.push(`${results.length + 1}. ${htmlToText(m[2])}\n${url}\n${htmlToText(m[3])}`);
-      }
-      return results.length ? results.join('\n\n') : 'No results (the search page may have blocked the request). Try fetch_url on a site you know.';
+    // v14-B start
+    async web_search({ query, recent, site }) {
+      const r = await search.search(query, { recent, site, keys: searchKeys() });
+      return search.formatSearch(r);
     },
+    async research({ question, queries, recent, sites }) {
+      if (!question) throw new Error('Say what to research.');
+      const r = await search.research(question, { queries, recent, sites, keys: searchKeys(), pdfText: download.pdfText });
+      return r.text;
+    },
+    async download_file({ url, expected_title, type, folder, filename }) {
+      const dir = folder ? (await resolvePath(folder, path.join(os.homedir(), 'Downloads'), true)).full
+        : lane.project && agent.hub ? agent.hub.filesDir(lane.project) : path.join(os.homedir(), 'Downloads', 'Orbit');
+      const r = await download.downloadVerified({ url, expect: expected_title, type, folder: dir, filename, browser });
+      if (r.ok && lane.project) agent.emit({ type: 'projects_changed', project: lane.project });
+      return r.text;
+    },
+    // v14-B end
 
     async fetch_url({ url }) {
       const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130 Safari/537.36' }, redirect: 'follow' });
@@ -605,7 +647,14 @@ function buildTools(agent, lane = { id: 'main' }) {
       return 'Brief updated.';
     },
   });
+  // v14-D start
+  Object.assign(tools, require('./workspace').buildWorkspaceTools(agent, lane), require('./artifacts').buildArtifactTools(agent, lane));
+  // v14-D end
   for (const k of ['windows_list', 'window_focus', 'ui_snapshot', 'ui_click', 'ui_type', 'keys_send', 'mouse_click', 'screenshot']) tools[k] = ui(tools[k]);
+  Object.assign(tools, require('./personal-core').coreTools(agent, lane, tools)); // v14-A: memory, corrections, plans, ask_user memory check
+  // v14-C start
+  Object.assign(tools, require('./study').buildStudyTools(agent, lane));
+  // v14-C end
   // Connector tools (mcp_*, api_*) are looked up live, so a server added mid-chat just works.
   return new Proxy(tools, {
     get(t, name) {

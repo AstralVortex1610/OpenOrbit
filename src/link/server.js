@@ -4,6 +4,7 @@
 // The server never trusts the route: a frame that doesn't open with a paired phone's keys is dropped.
 const fs = require('fs');
 const os = require('os');
+const netinfo = require('./netinfo'); // v14-E
 const path = require('path');
 const http = require('http');
 const { EventEmitter } = require('events');
@@ -71,7 +72,7 @@ class LinkServer extends EventEmitter {
     const host = lan ? '0.0.0.0' : '127.0.0.1';
     const { WebSocketServer } = require('ws');
     for (let p = port, tries = 0; tries < 12; p = (tries === 10 ? 0 : p + 1), tries++) {
-      const srv = http.createServer((req, res) => { res.writeHead(req.url === '/health' ? 200 : 404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); res.end(req.url === '/health' ? 'ok' : 'not found'); });
+      const srv = http.createServer((req, res) => { if (this.check && this.check.handle(req, res)) return; /* v14-E: phone connection test page */ res.writeHead(req.url === '/health' ? 200 : 404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); res.end(req.url === '/health' ? 'ok' : 'not found'); });
       const wss = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 });
       srv.on('upgrade', (req, sock, head) => {
         if (!/^\/link(\?|$)/.test(req.url || '')) { sock.destroy(); return; }
@@ -96,19 +97,20 @@ class LinkServer extends EventEmitter {
     if (this.server) { const s = this.server; this.server = null; await new Promise(r => s.close(() => r())); }
     if (this.wss) { try { this.wss.close(); } catch {} this.wss = null; }
   }
+  // v14-E start: same-network addresses, best first: the Wi-Fi/Ethernet adapter that has the default
+  // route and a gateway; never virtual (WSL, Hyper-V, Docker, VMs), VPN, Bluetooth or link-local ones.
+  lanCandidates() { return netinfo.candidates(os.networkInterfaces(), this.netExtra || {}); }
   lanUrls() {
     if (!this.server || !this.lan) return [];
-    const out = [];
-    for (const [name, list] of Object.entries(os.networkInterfaces())) {
-      for (const a of list || []) {
-        if (a.internal || a.family !== 'IPv4' && a.family !== 4) continue;
-        if (/^169\.254\./.test(a.address)) continue; // link-local: never reachable from a phone
-        if (/vEthernet|WSL|docker|VirtualBox|VMware|Hyper-V/i.test(name)) continue;
-        out.push(`ws://${a.address}:${this.port}/link`);
-      }
-    }
-    return out.slice(0, 4);
+    return this.lanCandidates().filter(r => r.usable).slice(0, 4).map(r => `ws://${r.address}:${this.port}/link`);
   }
+  // Learn which adapter has the default route (and, on Windows, gateways and network profiles). Cheap; cached.
+  async refreshNet() {
+    const [defaultIp, win] = await Promise.all([netinfo.defaultRouteIp(), process.platform === 'win32' || process.env.ORBIT_FAKE_PS ? netinfo.windowsInfo(process.execPath, { withRules: false }).catch(() => null) : null]);
+    this.netExtra = { defaultIp, win: win ? win.cfg : [] };
+    return this.netExtra;
+  }
+  // v14-E end
 
   _wsConn(ws, req) {
     const fromLoop = /^(127\.|::1|::ffff:127\.)/.test(req.socket.remoteAddress || '');

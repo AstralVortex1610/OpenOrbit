@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld('orbit', {
   listModels: () => ipcRenderer.invoke('settings:models'),
   getThread: () => ipcRenderer.invoke('thread:get'),
   clearThread: () => ipcRenderer.invoke('thread:clear'),
-  send: (text, attachments) => ipcRenderer.invoke('chat:send', text, attachments),
+  send: (text, attachments, opts) => ipcRenderer.invoke('chat:send', text, attachments, opts), // v14-C: opts.study
   stop: () => ipcRenderer.invoke('chat:stop'),
   editMessage: (scope, id, text) => ipcRenderer.invoke('chat:edit', scope, id, text),
   stopLane: (id) => ipcRenderer.invoke('lane:stop', id),
@@ -36,6 +36,11 @@ contextBridge.exposeInMainWorld('orbit', {
   connectors: { status: () => ipcRenderer.invoke('connectors:status'), presets: () => ipcRenderer.invoke('connectors:presets'), save: (p) => ipcRenderer.invoke('connectors:save', p), restart: () => ipcRenderer.invoke('connectors:restart') },
   sandbox: { status: () => ipcRenderer.invoke('sandbox:status'), setup: () => ipcRenderer.invoke('sandbox:setup'), reset: () => ipcRenderer.invoke('sandbox:reset'), cleanup: () => ipcRenderer.invoke('sandbox:cleanup'), share: (p, m) => ipcRenderer.invoke('sandbox:share', p, m), unshare: (p) => ipcRenderer.invoke('sandbox:unshare', p) },
   phoneLink: { status: () => ipcRenderer.invoke('phoneLink:status'), pair: () => ipcRenderer.invoke('phoneLink:pair'), cancel: () => ipcRenderer.invoke('phoneLink:cancel'), revoke: (id) => ipcRenderer.invoke('phoneLink:revoke', id), rename: (id, n) => ipcRenderer.invoke('phoneLink:rename', id, n) },
+  // v14-E start
+  checkpoints: { list: () => ipcRenderer.invoke('checkpoints:list'), restore: (id, force) => ipcRenderer.invoke('checkpoints:restore', id, force) },
+  sandboxDupes: { scan: () => ipcRenderer.invoke('sandbox:duplicates'), remove: (names) => ipcRenderer.invoke('sandbox:removeDuplicates', names) },
+  // v14-E end
+  phoneLinkCheck: { run: () => ipcRenderer.invoke('phoneLink:check'), fixFirewall: () => ipcRenderer.invoke('phoneLink:fixFirewall'), stop: () => ipcRenderer.invoke('phoneLink:stopTest') }, // v14-E
   computer: { start: () => ipcRenderer.invoke('computer:start'), stop: () => ipcRenderer.invoke('computer:stop') },
   update: { state: () => ipcRenderer.invoke('update:state'), check: () => ipcRenderer.invoke('update:check'), install: () => ipcRenderer.invoke('update:install') },
   phoneUnpairTelegram: () => ipcRenderer.invoke('phone:unpairTelegram'),
@@ -68,7 +73,7 @@ contextBridge.exposeInMainWorld('orbit', {
     remove: (id) => ipcRenderer.invoke('projects:delete', id),
     thread: (id) => ipcRenderer.invoke('projects:thread', id),
     clear: (id) => ipcRenderer.invoke('projects:clear', id),
-    send: (id, t, a) => ipcRenderer.invoke('projects:send', id, t, a),
+    send: (id, t, a, o) => ipcRenderer.invoke('projects:send', id, t, a, o), // v14-C: o.study
     stop: (id) => ipcRenderer.invoke('projects:stop', id),
     openFolder: (id) => ipcRenderer.invoke('projects:openFolder', id),
     openFile: (id, n) => ipcRenderer.invoke('projects:openFile', id, n),
@@ -87,13 +92,17 @@ contextBridge.exposeInMainWorld('orbit', {
     clear: () => ipcRenderer.invoke('updates:clear'),
   },
   homeSummary: () => ipcRenderer.invoke('home:summary'),
+  // v14-D start
+  workspace: Object.fromEntries(['list', 'get', 'create', 'rename', 'delete', 'active', 'op', 'send', 'wrapup', 'openPlan'].map(k => [k, (...a) => ipcRenderer.invoke('workspace:' + k, ...a)])),
+  artifacts: Object.fromEntries(['list', 'get', 'current', 'save', 'ask', 'export', 'pdfData', 'close', 'pickTemplate', 'template'].map(k => [k, (...a) => ipcRenderer.invoke('artifacts:' + k, ...a)])),
+  // v14-D end
   win: {
     minimize: () => ipcRenderer.invoke('win:minimize'),
     maximize: () => ipcRenderer.invoke('win:maximize'),
     close: () => ipcRenderer.invoke('win:close'),
   },
   on: (channel, fn) => {
-    const ok = ['phoneLink:status', 'ui:orbiter', 'agent:event', 'tasks:changed', 'ui:focusInput', 'settings:changed', 'live:event', 'voice:progress', 'update:state', 'connectors:changed', 'computer:frame'];
+    const ok = ['phoneLink:status', 'ui:orbiter', 'agent:event', 'tasks:changed', 'ui:focusInput', 'settings:changed', 'live:event', 'voice:progress', 'update:state', 'connectors:changed', 'computer:frame', 'checkpoints:changed' /* v14-E */];
     if (!ok.includes(channel)) return;
     ipcRenderer.on(channel, (_e, payload) => fn(payload));
   },

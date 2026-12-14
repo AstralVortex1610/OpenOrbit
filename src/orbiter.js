@@ -333,7 +333,7 @@ ${mem ? '\nProject and user memory (follow it):\n' + mem : ''}${todos}`; // todo
     const t = this.thread(id); if (t.length < 4) return 'Nothing to compact yet.';
     const tier = this.tierSettings('spark');
     const transcript = t.filter(m => m.role !== 'tool').map(m => `${m.role}: ${typeof m.content === 'string' ? m.content.slice(0, 1500) : '[media]'}`).join('\n').slice(-40000);
-    const res = await this.agent._completeChain(tier.settings, tier.model, [{ role: 'system', content: 'Summarise this coding session so work can continue: goal, decisions, files changed, current state, next steps. Be specific, under 400 words.' + (focus ? ' Focus on: ' + focus : '') }, { role: 'user', content: transcript }], uid(), false, new AbortController(), [], () => {});
+    const res = await this.agent._completeChain(tier.settings, tier.model, [{ role: 'system', content: 'Summarise this coding session so work can continue: goal, decisions, files changed, current state, next steps. Be specific, under 400 words.' + (focus ? ' Focus on: ' + focus : '') }, { role: 'user', content: transcript }], uid(), false, new AbortController(), [], (e) => this.emit({ ...e, session: id })); // v14-A: report a backup model
     this.store.addUsage(res.tokens);
     this.saveThread(id, [{ role: 'user', content: `<summary of earlier session>\n${res.content}\n</summary>`, display: 'Conversation compacted', ui: true, compact: true, at: Date.now() }]);
     return res.content;

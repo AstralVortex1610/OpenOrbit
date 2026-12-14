@@ -1,0 +1,28 @@
+/* v0.14 Phone Link: Test connection */
+.plc { margin: 4px 0 14px; }
+.plc-row { margin-top: 4px; flex-wrap: wrap; }
+.plc-box { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.plc-issue { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); font-size: 13px; line-height: 1.45; flex-wrap: wrap; }
+.plc-issue span { flex: 1; min-width: 200px; }
+.plc-issue i { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--text-3); }
+.plc-issue.ok i { background: var(--ok); } .plc-issue.warn i { background: var(--warn); } .plc-issue.error i { background: var(--danger); }
+.plc-issue.error { border-color: rgba(224, 108, 90, .45); }
+.plc-issue .primary.sm { padding: 6px 13px; font-size: 12.5px; white-space: nowrap; }
+.plc-addrs { display: flex; flex-direction: column; gap: 4px; }
+.plc-addr { display: grid; grid-template-columns: 130px 1fr auto; gap: 10px; align-items: center; font-size: 12.5px; padding: 6px 10px; border-radius: 9px; }
+.plc-addr code { font-family: var(--mono); color: var(--text); }
+.plc-addr span { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plc-addr em { font-style: normal; color: var(--text-3); text-align: right; }
+.plc-addr.use { background: var(--accent-soft); } .plc-addr.use em { color: var(--accent-2); font-weight: 600; }
+.plc-addr.skip { opacity: .75; }
+[data-theme="light"] .plc-addr.use em { color: var(--accent-deep); }
+.plc-test { display: flex; gap: 16px; align-items: center; margin-top: 6px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.plc-test.ok { border-color: rgba(127, 182, 133, .5); }
+.plc-test img { width: 150px; height: 150px; border-radius: 10px; background: #fff; padding: 5px; image-rendering: pixelated; flex: none; }
+.plc-test-t { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.plc-test.ok b { color: var(--ok); }
+.plc-urls { display: flex; flex-direction: column; gap: 2px; }
+.plc-urls code { font-family: var(--mono); font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
+/* Fix: the empty pairing card showed before "Pair a phone" was pressed (.pl-qr's display:flex beat [hidden]) */
+.pl-qr[hidden], #plCard [hidden] { display: none !important; }
+.plc-addr code, .plc-urls code { background: none; border: 0; padding: 0; }

@@ -76,6 +76,14 @@ A phone cannot:
 - Download anything outside your home folder. Inside Orbit's data folder, only projects, workspace, attachments, outputs and memory are allowed.
 - Start live voice calls, the wake word or the Companion view. These stay on the laptop. The phone has the mic button and spoken replies.
 
+## If the phone can't connect (v0.14)
+
+Settings → Phone Link → **Test connection** checks the PC and then lets the phone prove it can reach it:
+
+- **Addresses.** Orbit lists every address on the PC and uses the Wi-Fi or Ethernet adapter that has the default route and a router first. Virtual adapters (WSL, Hyper-V, Docker, VirtualBox, VMware), VPNs (Tailscale, WireGuard, OpenVPN and others), Bluetooth and `169.254.x.x` addresses are skipped, each with the reason. The pairing QR only carries the usable ones, best first.
+- **Windows Firewall.** Windows often marks home Wi-Fi as *Public*, and the firewall prompt Orbit triggers only allows *Private* networks by default; pressing Cancel on it creates a block rule. The test names either case, and **Allow Orbit on this network** (one admin prompt) turns off Orbit's block rules and adds a single allow rule, "Orbit Phone Link", for Orbit on its port.
+- **From the phone.** The test shows a QR for a one-time page (`http://<pc>:<port>/t/<token>`, valid 5 minutes, nothing private on it). Opening it on the phone's browser over the same Wi-Fi proves the route works, and the PC shows "Your phone reached Orbit" at once. If it never arrives with no red lines left, the router is probably keeping devices apart (guest network or AP isolation); use the tunnel or your relay then.
+
 ## Settings reference
 
 | Setting | Default | |

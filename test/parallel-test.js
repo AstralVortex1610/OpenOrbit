@@ -112,7 +112,7 @@ const gapi = http.createServer((req, res) => {
   const { Agent } = require('../src/agent');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit5-'));
   const store = new Store(dir, null);
-  store.saveSettings({ baseUrl: `http://127.0.0.1:${llm.address().port}/v1`, model: 'big', fastModel: 'fast', apiKey: 'sk', maxWorkers: 2, approvalMode: 'never', imageModel: 'img-1', googleClientId: 'cid', googleClientSecret: 'sec', googleRefresh: 'R1', googleEmail: 'affan@x.com', netlifyToken: 'nfp' });
+  store.saveSettings({ baseUrl: `http://127.0.0.1:${llm.address().port}/v1`, model: 'big', fastModel: 'fast', apiKey: 'sk', maxWorkers: 2, approvalMode: 'never', imageModel: 'img-1', googleClientId: 'cid', googleClientSecret: 'sec', googleRefresh: 'R1', googleEmail: 'affan@x.com', netlifyToken: 'nfp', autoMemory: false }); // v14-A: its mock LLM only answers tool-calling requests
   const events = [];
   const agent = new Agent({ store, emit: (e) => events.push(e), reachOut: () => {} });
 

@@ -18,7 +18,7 @@ const DEFAULT_SETTINGS = {
   hotkey: 'Control+Shift+O',
   approvalMode: 'risky', // 'risky' | 'always' | 'never'
   dailyTokenCap: 2000000,
-  chatThinking: 'quick', // quick | default | deep: how long reasoning models think in chat, projects and tasks
+  chatThinking: 'default', // quick | default | deep: how long reasoning models think in chat, projects and tasks (v14-A: back to the model's normal thinking)
   orbiterThinking: 'quick', // same, for Orbiter coding sessions (quick since 0.12.4)
   contextBudget: 24000, // max input tokens Orbit sends a model per step (older history is trimmed)
   maxSteps: 25,
@@ -81,7 +81,15 @@ const DEFAULT_SETTINGS = {
   phoneLinkRelayUrl: '', // wss://your-relay.example.com (relay/ in this repo)
   phoneLinkNoThirdParty: false, // true: never use Cloudflare or ntfy.sh for Phone Link, whatever else is set
   phoneLinkRendezvous: 'https://ntfy.sh', // ntfy server for the encrypted "where is my laptop" note (self-hosted ntfy works too)
+  // v14-D start
+  pptTemplate: '', // a .pptx/.potx whose colours, fonts and background PPTX exports use
+  // v14-D end
   orbiterHandoffMode: 'off', // off: only when the user asks for Orbiter by name | suggest: may offer, hands off only after a yes
+  // v14-A start
+  autoMemory: true, // after each task, save durable facts, results, decisions and short forms to memory
+  memoryEmbeddings: 'auto', // 'auto' (use the provider's embeddings when it has them) | 'off' (keywords only)
+  embedModel: '', // embeddings model; empty = a known default for OpenAI / Google, else keywords only
+  // v14-A end
 };
 // The assistant's display name: trimmed, at most 24 characters, "Orbit" when empty.
 function assistantNameOf(s) {
@@ -105,6 +113,9 @@ function fixModelName(m, u) {
 }
 
 const SECRET_KEYS = ['liveGeminiKey', 'liveOpenaiKey', 'googleClientSecret', 'googleRefresh', 'netlifyToken', 'imageApiKey', 'hibpKey', 'phoneLinkRelayToken'];
+// v14-B start
+SECRET_KEYS.push('braveSearchKey', 'tavilyKey', 'serperKey'); // optional keyed search providers
+// v14-B end
 
 const DEFAULT_TASKS = [
   {
@@ -194,6 +205,10 @@ class Store {
     const raw = this._raw();
     // 0.12.4: Orbiter thinks Quick by default (it was too slow on Model default). Applied once.
     if (!raw._m124 && raw === this._settingsRaw && Object.keys(raw).length) { raw._m124 = true; if (raw.orbiterThinking === 'default') raw.orbiterThinking = 'quick'; try { this._write('settings.json', raw); } catch {} }
+    // v14 start: 0.12.3 made chat think Quick by default, which made answers shallow. Move a saved 'quick'
+    // back to the model's normal thinking once; the user can pick Quick again in Settings.
+    if (!raw._m140 && raw === this._settingsRaw && Object.keys(raw).length) { raw._m140 = true; if (raw.chatThinking === 'quick') raw.chatThinking = 'default'; try { this._write('settings.json', raw); } catch {} }
+    // v14 end
     const s = { ...DEFAULT_SETTINGS, ...raw };
     s.assistantName = assistantNameOf(s);
     if (s.interfaceStyle !== 'companion') s.interfaceStyle = 'classic';
@@ -252,6 +267,12 @@ class Store {
     for (const k of Object.keys(DEFAULT_SETTINGS)) if (!LIST_KEYS.has(k) && incoming[k] !== undefined) next[k] = incoming[k];
     if (incoming.assistantName !== undefined) next.assistantName = assistantNameOf(incoming);
     if (incoming.interfaceStyle !== undefined) next.interfaceStyle = incoming.interfaceStyle === 'companion' ? 'companion' : 'classic';
+    // v14-A start: remember which settings the user actually changed from what they had, so a later
+    // change of a default can move only the settings nobody chose.
+    const changed = Object.keys(DEFAULT_SETTINGS).filter(k => !LIST_KEYS.has(k) && incoming[k] !== undefined && JSON.stringify(incoming[k]) !== JSON.stringify(cur[k] !== undefined ? cur[k] : DEFAULT_SETTINGS[k]));
+    next._m140 = true; // v14: settings saved by this version are the user's choice; the one-time thinking move skips them
+    if (changed.length) next._userSet = { ...(cur._userSet || {}), ...Object.fromEntries(changed.map(k => [k, true])) };
+    // v14-A end
     if (typeof incoming.apiKey === 'string' && incoming.apiKey.trim()) {
       const key = incoming.apiKey.trim();
       const enc = this.safe && this.safe.isEncryptionAvailable() ? this.safe.encryptString(key) : Buffer.from(key, 'utf8');

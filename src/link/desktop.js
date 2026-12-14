@@ -99,6 +99,11 @@ function install({ app, ipcMain, handlers, store, agent, updater, powerMonitor, 
   ipcMain.handle('phoneLink:cancel', () => link.cancelPairing());
   ipcMain.handle('phoneLink:revoke', (_e, id) => link.revoke(id).status);
   ipcMain.handle('phoneLink:rename', (_e, id, name) => link.rename(id, name));
+  // v14-E start: connection test and the Windows Firewall fix (an admin prompt the user approves)
+  ipcMain.handle('phoneLink:check', () => link.runCheck());
+  ipcMain.handle('phoneLink:fixFirewall', () => link.fixFirewall());
+  ipcMain.handle('phoneLink:stopTest', () => { link.check.stop(); return link.status(); });
+  // v14-E end
 
   // ---- the auto-updater and Phone Link ----
   // 1) a phone in use counts as "someone is using Orbit": no surprise restart mid-conversation;

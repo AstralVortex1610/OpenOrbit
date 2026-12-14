@@ -101,8 +101,15 @@ function sendOrb(channel, payload) {
   if (!win || win.isDestroyed()) return;
   try { for (const f of win.webContents.mainFrame.framesInSubtree) { if (f !== win.webContents.mainFrame && /orbiter\.html/.test(f.url || '')) f.send(channel, payload); } } catch {}
 }
-const orbiter = new Orbiter({ agent, store, emit: (evt) => { sendOrb('orbiter:event', evt); if (evt.type === 'orbiter_busy' || evt.type === 'orbiter_sessions') send('agent:event', { type: 'orbiter_changed' }); } });
+const orbiter = new Orbiter({ agent, store, emit: (evt) => { sendOrb('orbiter:event', evt); if (evt.type === 'orbiter_busy' || evt.type === 'orbiter_sessions') send('agent:event', { type: 'orbiter_changed' }); if (evt.type === 'model_switch') send('agent:event', { ...evt, orbiter: true }); /* v14-A: toast in the main window */ } });
 agent.orbiter = orbiter;
+// v14-D start
+const { Workspaces, registerIpc: wsIpc } = require('./workspace');
+const { Artifacts, registerIpc: artIpc } = require('./artifacts');
+agent.workspaces = new Workspaces({ dir: store.dir, workDir: store.workDir, emit: (e) => agent.emit(e) });
+agent.artifacts = new Artifacts({ dir: store.dir, store, emit: (e) => agent.emit(e) });
+wsIpc(ipcMain, agent, agent.workspaces); artIpc(ipcMain, agent, agent.artifacts);
+// v14-D end
 agent.openOrbiter = (sessionId) => openOrbiter(sessionId);
 function openOrbiter(sessionId) {
   showWindow();
@@ -295,7 +302,9 @@ ipcMain.handle('models:pick', (_e, scope, tier) => {
 ipcMain.handle('projects:delete', (_e, id) => { agent.stopLane('proj-' + id); hub.deleteProject(id); return true; });
 ipcMain.handle('projects:thread', (_e, id) => hub.thread(id).filter(m => m.ui));
 ipcMain.handle('projects:clear', (_e, id) => { hub.clearThread(id); return true; });
-ipcMain.handle('projects:send', (_e, id, text, att) => { agent.projectSend(id, text, att || []); return true; });
+// v14-C start
+ipcMain.handle('projects:send', (_e, id, text, att, opts) => { agent.projectSend(id, text, att || [], opts || {}); return true; });
+// v14-C end
 ipcMain.handle('projects:stop', (_e, id) => agent.stopLane('proj-' + id));
 ipcMain.handle('projects:openFolder', (_e, id) => { const d = hub.filesDir(id); fs.mkdirSync(d, { recursive: true }); shell.openPath(d); return true; });
 ipcMain.handle('projects:openFile', (_e, id, name) => { const f = hub.listFiles(id).find(x => x.name === name); if (f) shell.openPath(f.path); return !!f; });
@@ -313,7 +322,9 @@ ipcMain.handle('settings:test', async () => agent.testConnection());
 ipcMain.handle('settings:models', async () => { try { return { ok: true, models: await agent.listModels() }; } catch (e) { return { ok: false, error: e.message }; } });
 ipcMain.handle('thread:get', () => store.getThread().filter(m => m.ui));
 ipcMain.handle('thread:clear', () => { store.clearThread(); return true; });
-ipcMain.handle('chat:send', async (_e, text, attachments) => { agent.handleUser(text, attachments || []); return true; });
+// v14-C start: opts = { study }
+ipcMain.handle('chat:send', async (_e, text, attachments, opts) => { agent.handleUser(text, attachments || [], undefined, opts || {}); return true; });
+// v14-C end
 ipcMain.handle('chat:edit', async (_e, scope, id, text) => { try { await agent.editMessage(scope, id, String(text || '')); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } });
 ipcMain.handle('chat:stop', () => { agent.stop(); return true; });
 ipcMain.handle('lane:stop', (_e, id) => agent.stopLane(id));
@@ -420,6 +431,15 @@ ipcMain.handle('sandbox:reset', async () => { const r = await dialog.showMessage
 ipcMain.handle('sandbox:cleanup', () => sandbox.cleanup());
 ipcMain.handle('sandbox:share', async (_e, p, mode) => { if (!p) { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: 'Share a folder or drive with the sandbox' }); if (r.canceled || !r.filePaths[0]) return null; p = r.filePaths[0]; } await sandbox.share(p, mode || 'read'); return sandbox.shares(); });
 ipcMain.handle('sandbox:unshare', async (_e, p) => { await sandbox.unshare(p); return sandbox.shares(); });
+// v14-E start: sandbox duplicates (removal only for copies the user ticked in Settings), file checkpoints (undo)
+ipcMain.handle('sandbox:duplicates', () => sandbox.duplicates().catch(e => ({ error: e.message, duplicates: [] })));
+ipcMain.handle('sandbox:removeDuplicates', (_e, names) => sandbox.removeDuplicates(names).catch(e => ({ text: 'Could not remove: ' + e.message })));
+const { Checkpoints } = require('./checkpoints');
+agent.checkpoints = new Checkpoints({ dir: path.join(app.getPath('userData'), 'checkpoints'), emit: (e) => send('checkpoints:changed', e) });
+setInterval(() => { try { agent.checkpoints.prune(); } catch {} }, 6 * 3600e3).unref();
+ipcMain.handle('checkpoints:list', () => agent.checkpoints.list());
+ipcMain.handle('checkpoints:restore', (_e, id, force) => { try { return agent.checkpoints.restore(id, { force: !!force }); } catch (e) { return { ok: false, error: e.message }; } });
+// v14-E end
 
 // Computer panel: a live picture of the sandbox browser (CDP screencast) plus the command log.
 let cast = null;

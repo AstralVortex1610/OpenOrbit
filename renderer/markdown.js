@@ -15,7 +15,41 @@
     return s;
   }
 
+  // v14-C start: maths. $...$, $$...$$, \(...\) and \[...\] are lifted out before markdown runs
+  // (outside code fences and `inline code`), then rendered with KaTeX into the finished HTML.
+  function liftMath(src, store) {
+    const put = (tex, display) => { store.push({ tex, display }); const ph = `\u0001${store.length - 1}\u0001`; return display ? `\n\n${ph}\n\n` : ph; };
+    const chunk = (t) => {
+      const codes = [];
+      t = t.replace(/`[^`\n]+`/g, (m) => { codes.push(m); return `\u0002${codes.length - 1}\u0002`; });
+      t = t.replace(/\$\$([\s\S]+?)\$\$/g, (_, x) => put(x.trim(), true));
+      t = t.replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => put(x.trim(), true));
+      t = t.replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => put(x.trim(), false));
+      t = t.replace(/(^|[^\\$])\$(?![\s$])((?:\\.|[^\\$\n])+?)(?<![\s\\])\$(?![\d$])/g, (_, pre, x) => pre + put(x, false));
+      t = t.replace(/\\\$/g, '$');
+      return t.replace(/\u0002(\d+)\u0002/g, (_, i) => codes[+i]);
+    };
+    const lines = src.split('\n'); let out = [], buf = [], fence = false;
+    for (const l of lines) {
+      if (/^```/.test(l)) { if (!fence) { out.push(chunk(buf.join('\n'))); buf = []; out.push(l); fence = true; } else { out.push(l); fence = false; } continue; }
+      fence ? out.push(l) : buf.push(l);
+    }
+    if (buf.length) out.push(chunk(buf.join('\n')));
+    return out.join('\n');
+  }
+  function mathHTML(m) {
+    try { if (window.katex) return window.katex.renderToString(m.tex, { displayMode: m.display, throwOnError: false, strict: 'ignore', output: 'html' }); } catch {}
+    return `<code class="math-raw">${esc(m.display ? `$$${m.tex}$$` : `$${m.tex}$`)}</code>`;
+  }
   function render(md) {
+    const maths = [];
+    const out = renderBlocks(liftMath(String(md || '').replace(/\r/g, ''), maths));
+    if (!maths.length) return out;
+    return out.replace(/<p>\u0001(\d+)\u0001<\/p>/g, (all, i) => (maths[+i].display ? `<div class="math-block">${mathHTML(maths[+i])}</div>` : all))
+      .replace(/\u0001(\d+)\u0001/g, (_, i) => (maths[+i].display ? `<span class="math-block">${mathHTML(maths[+i])}</span>` : mathHTML(maths[+i])));
+  }
+  // v14-C end
+  function renderBlocks(md) {
     const lines = String(md || '').replace(/\r/g, '').split('\n');
     let html = '';
     let i = 0;

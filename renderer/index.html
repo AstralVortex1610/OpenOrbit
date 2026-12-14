@@ -5,6 +5,16 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob: http://127.0.0.1:*; worker-src 'self' blob: http://127.0.0.1:*; connect-src 'self' blob: data: http://127.0.0.1:*;" />
   <title>Orbit</title>
   <link rel="stylesheet" href="styles.css" />
+  <!-- v14-C start -->
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="study.css" />
+  <!-- v14-C end -->
+  <!-- v14-D start -->
+  <link rel="stylesheet" href="workspace.css" />
+  <link rel="stylesheet" href="artifacts.css" />
+  <!-- v14-D end -->
+  <!-- v14-E start --><link rel="stylesheet" href="checkpoints.css" /><!-- v14-E end -->
+  <!-- v14-E start --><link rel="stylesheet" href="phonelink-check.css" /><!-- v14-E end -->
 </head>
 <body>
   <!-- Title bar -->
@@ -41,6 +51,12 @@
         <svg viewBox="0 0 24 24"><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>
         <span>Projects</span>
       </button>
+      <!-- v14-D start -->
+      <button class="rail-btn" data-view="workspace" title="Workspace">
+        <svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="7" height="6" rx="1.5"/><rect x="13.5" y="14" width="7" height="6" rx="1.5"/><path d="M10.5 7h3a3 3 0 0 1 3 3v4"/><circle cx="6" cy="17" r="2.5"/></svg>
+        <span>Workspace</span>
+      </button>
+      <!-- v14-D end -->
       <button class="rail-btn" data-view="updates" title="Updates">
         <svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
         <span>Updates</span><i class="count" id="updBadge"></i>
@@ -225,6 +241,10 @@
       <section class="view view-orbiter" id="view-orbiter">
         <iframe class="orb-frame" id="orbiterFrame" title="Orbiter"></iframe>
       </section>
+
+      <!-- v14-D start -->
+      <section class="view view-workspace" id="view-workspace"></section>
+      <!-- v14-D end -->
 
       <section class="view" id="view-tasks">
         <div class="page">
@@ -559,11 +579,22 @@
             <div class="row"><button type="button" class="primary sm" id="googleConnect">Connect Google</button><button type="button" class="ghost" id="googleDisconnect">Disconnect</button><span class="muted small" id="googleState"></span></div>
             <h4>Publishing (Netlify)</h4>
             <label>Netlify access token <small class="muted">free at app.netlify.com/user/applications</small><input id="k-netlifyToken" type="password" placeholder="nfp_…" autocomplete="off" /><small class="muted" id="k-netlifyTokenState"></small></label>
+            <!-- v14-B start -->
+            <h4>Web search</h4>
+            <p class="muted small">Optional. Search already works without keys; a key adds that provider to every search.</p>
+            <label>Brave Search API key<input id="k-braveSearchKey" type="password" autocomplete="off" placeholder="Saved keys stay hidden" /><small class="muted" id="k-braveSearchKeyState"></small></label>
+            <label>Tavily API key<input id="k-tavilyKey" type="password" autocomplete="off" placeholder="tvly-…" /><small class="muted" id="k-tavilyKeyState"></small></label>
+            <label>Serper API key<input id="k-serperKey" type="password" autocomplete="off" placeholder="Saved keys stay hidden" /><small class="muted" id="k-serperKeyState"></small></label>
+            <!-- v14-B end -->
             <h4>Images</h4>
             <label>Image model <small class="muted">uses your main provider unless you set one below</small><input id="s-imageModel" placeholder="e.g. an image model your key can use" /></label>
             <label>Vision model <small class="muted">only if your main model can't read images</small><input id="s-visionModel" placeholder="e.g. a model with image input on your provider" /></label>
             <label>Image provider base URL <small class="muted">(optional)</small><input id="s-imageBaseUrl" placeholder="Same as main" /></label>
             <label>Image provider key <small class="muted">(optional)</small><input id="k-imageApiKey" type="password" autocomplete="off" /><small class="muted" id="k-imageApiKeyState"></small></label>
+            <!-- v14-D start -->
+            <h4>Documents</h4>
+            <label>PPT template file <small class="muted">a .pptx or .potx; slide exports use its colours, fonts and background. Empty: a template in Documents\Orbit\Templates, if any</small><span class="row"><input id="s-pptTemplate" placeholder="C:\Users\you\Documents\My template.pptx" autocomplete="off" /><button type="button" class="ghost sm" id="pptTemplatePick">Browse…</button></span></label>
+            <!-- v14-D end -->
           </div>
 
           <div class="card">
@@ -662,6 +693,7 @@
             <label class="toggle"><input type="checkbox" id="s-sandboxOn" /><span></span>Run Orbit's work in its own sandbox</label>
             <div class="sb-state"><i id="sbDot"></i><span id="sbState" class="muted">Checking…</span></div>
             <div class="row"><button class="primary" id="sbSetup" type="button">Set up</button><button class="ghost" id="sbClean" type="button">Clean up now</button><button class="ghost danger-t" id="sbReset" type="button">Reset</button></div>
+            <!-- v14-E start --><div class="row"><button class="ghost" id="sbDedupe" type="button">Clean up duplicates</button><small class="muted">Finds extra copies left by reinstalling Orbit.</small></div><div id="sbDupes"></div><!-- v14-E end -->
             <label><span>Memory it can use</span><select id="s-sandboxRamGb"><option value="2">2 GB</option><option value="4">4 GB (recommended)</option><option value="6">6 GB</option><option value="8">8 GB</option></select></label>
             <h4 class="sb-h">Shared folders</h4>
             <p class="muted sm">Read only: it can look. Ask first: it works on a copy and you approve changes. Full access: it edits your files directly.</p>
@@ -675,6 +707,9 @@
             <label class="toggle"><input type="checkbox" id="plOn" /><span></span>Turn on Phone Link</label>
             <div id="plBody" hidden>
               <div class="pl-routes" id="plRoutes"></div>
+              <!-- v14-E start -->
+              <div class="plc" id="plCheck"><div class="row plc-row"><button class="ghost" id="plCheckBtn" type="button">Test connection</button><span class="muted sm" id="plCheckNote">Checks this PC, then lets your phone prove it can reach Orbit.</span></div><div id="plCheckOut"></div></div>
+              <!-- v14-E end -->
               <div class="pl-pair" id="plPair">
                 <button class="primary" id="plPairBtn" type="button">Pair a phone</button>
                 <div class="pl-qr" id="plQr" hidden>
@@ -710,6 +745,14 @@
               </details>
             </div>
           </div>
+          <!-- v14-E start -->
+          <div class="card" id="ckCard">
+            <h3>File checkpoints</h3>
+            <p class="muted">Before Orbit changes, moves or deletes one of your files, it keeps a copy here, so you can undo it.</p>
+            <p class="muted sm ck-summary" id="ckSummary"></p>
+            <div class="ck-list" id="ckList"></div>
+          </div>
+          <!-- v14-E end -->
 
           <div class="card">
             <h3>Updates</h3>
@@ -781,8 +824,18 @@
   <div class="toast" id="toast"></div>
   <script src="vendor/vosk.js"></script>
   <script src="wake.js"></script>
+  <!-- v14-C start -->
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="vendor/katex/mhchem.min.js"></script>
+  <script src="vendor/rough/rough.js"></script>
+  <!-- v14-C end -->
   <script src="markdown.js"></script>
   <script src="companion.js"></script>
+  <!-- v14-C start -->
+  <script src="canvas-kit.js"></script>
+  <script src="whiteboard.js"></script>
+  <script src="study.js"></script>
+  <!-- v14-C end -->
   <script src="voice/voice.js"></script>
   <script src="live.js"></script>
   <script src="app.js"></script>
@@ -790,5 +843,11 @@
   <script src="connect.js"></script>
   <script src="passwords.js"></script>
   <script src="phonelink.js"></script>
+  <!-- v14-D start -->
+  <script src="workspace.js"></script>
+  <script src="artifacts.js"></script>
+  <!-- v14-D end -->
+  <!-- v14-E start --><script src="checkpoints.js"></script><!-- v14-E end -->
+  <!-- v14-E start --><script src="phonelink-check.js"></script><!-- v14-E end -->
 </body>
 </html>

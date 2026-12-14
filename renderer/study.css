@@ -1,0 +1,129 @@
+/* Orbit — Study Mode (v0.14): Study switch, KaTeX in chat, whiteboard and canvas cards. */
+@font-face { font-family: "Caveat"; font-weight: 400; font-display: swap; src: url(vendor/fonts/caveat-400.woff2) format("woff2"); }
+@font-face { font-family: "Caveat"; font-weight: 600; font-display: swap; src: url(vendor/fonts/caveat-600.woff2) format("woff2"); }
+@font-face { font-family: "Caveat"; font-weight: 700; font-display: swap; src: url(vendor/fonts/caveat-700.woff2) format("woff2"); }
+
+/* ---------- Study / Work switch ---------- */
+.study-switch {
+  position: relative; display: inline-flex; align-items: center; flex: none; height: 32px; padding: 3px; margin: 0 2px 3px;
+  border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface-2); font-size: 12px; font-weight: 600; color: var(--text-3);
+  transition: border-color .25s, background .25s;
+}
+.study-switch .ss-opt { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: 99px; transition: color .25s; }
+.study-switch .ss-opt svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+.study-switch .ss-knob { position: absolute; z-index: 0; top: 3px; left: 3px; height: 24px; width: var(--kw, 52px); border-radius: 99px; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .3s var(--ease), width .3s var(--ease), background .25s; }
+.study-switch .ss-work { color: var(--text); }
+.study-switch.on { border-color: var(--accent-line); background: var(--accent-soft); }
+.study-switch.on .ss-knob { transform: translateX(52px); width: 76px; background: var(--accent); }
+.study-switch.on .ss-work { color: var(--text-3); }
+.study-switch.on .ss-study { color: #fff; }
+.study-switch:hover .ss-opt:not(.ss-work) { color: var(--text-2); }
+.study-switch.on:hover .ss-study { color: #fff; }
+.study-switch .ss-work { min-width: 52px; justify-content: center; }
+.study-switch .ss-study { min-width: 76px; justify-content: center; }
+body.study-on .composer { border-color: var(--accent-line); }
+
+/* ---------- KaTeX in chat ---------- */
+.md .katex { font-size: 1.08em; }
+.md .math-block { margin: 8px 0 10px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+.md .math-block .katex-display { margin: 0; }
+.md .math-raw { font-family: var(--mono); }
+.md .katex-error { color: var(--accent) !important; }
+
+/* ---------- whiteboard ---------- */
+.wb-card {
+  margin: 8px 0 12px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line-2); background: var(--surface);
+  box-shadow: 0 10px 30px rgba(0,0,0,.16); animation: pop .45s var(--ease); max-width: 760px;
+}
+.wb-head { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px 8px 18px; }
+.wb-titles { flex: 1; min-width: 0; }
+.wb-kicker { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.wb-title { font-family: "Caveat", var(--serif); font-weight: 700; font-size: 30px; line-height: 1.1; color: var(--text); margin-top: 2px; }
+.wb-sub { font-family: "Caveat", var(--serif); font-size: 19px; color: var(--text-2); line-height: 1.2; }
+.wb-board {
+  position: relative; margin: 0 12px; border-radius: 12px; overflow: hidden;
+  background: radial-gradient(120% 90% at 30% 20%, #262421 0%, #1b1a18 55%, #151412 100%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.05), inset 0 0 60px rgba(0,0,0,.45);
+}
+.wb-board::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5; background-image: radial-gradient(rgba(255,255,255,.035) 1px, transparent 1px); background-size: 22px 22px; }
+.wb-stage { position: relative; aspect-ratio: 1000 / 600; }
+.wb-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wb-svg path { stroke-linecap: round; stroke-linejoin: round; }
+.wb-text { font-family: "Caveat", cursive; font-weight: 600; }
+.wb-label { font-weight: 600; }
+.wb-math { font-family: "Caveat", cursive; white-space: nowrap; line-height: 1.6; }
+.wb-math .katex { font-size: 1em; }
+.wb-marker { opacity: .22; }
+.wb-caption { display: flex; gap: 10px; align-items: baseline; padding: 12px 18px 4px; min-height: 48px; font-size: 15px; line-height: 1.5; }
+.wb-stepno { flex: none; font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 99px; padding: 2px 8px; }
+.wb-words span { color: var(--text-3); transition: color .25s; }
+.wb-words span.said { color: var(--text); }
+.wb-bar { display: flex; align-items: center; gap: 4px; padding: 6px 12px 12px; }
+.wb-ic, .cv-btn { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--text-2); flex: none; transition: background .2s, color .2s; }
+.wb-ic:hover, .cv-btn:hover { background: var(--surface-2); color: var(--text); }
+.wb-ic svg, .cv-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wb-play, .cv-play { background: var(--accent); color: #fff; }
+.wb-play:hover, .cv-play:hover { background: var(--accent-deep); color: #fff; }
+.wb-play .i-play, .cv-play .i-play { fill: currentColor; }
+.wb-play .i-pause, .cv-play .i-pause, .wb-card.playing .wb-play .i-play, .cv-card.playing .cv-play .i-play { display: none; }
+.wb-card.playing .wb-play .i-pause, .cv-card.playing .cv-play .i-pause { display: block; }
+.wb-dots { flex: 1; display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; padding: 0 6px; }
+.wb-dots i { width: 18px; height: 5px; border-radius: 3px; background: var(--line-2); cursor: pointer; transition: background .25s, width .25s; }
+.wb-dots i.past { background: var(--accent-line); }
+.wb-dots i.on { background: var(--accent); width: 28px; }
+.wb-speed { font-size: 12px; font-weight: 600; color: var(--text-2); padding: 4px 8px; border-radius: 8px; min-width: 40px; }
+.wb-speed:hover { background: var(--surface-2); }
+.wb-expand { margin-top: 2px; }
+
+/* expanded (whiteboard and canvas) */
+.wb-card.wb-full, .cv-card.cv-full { position: fixed; z-index: 300; inset: 28px 6vw; max-width: none; margin: 0; display: flex; flex-direction: column; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+body.wb-has-full::after { content: ""; position: fixed; inset: 0; z-index: 299; background: rgba(10,9,8,.6); backdrop-filter: blur(3px); }
+.wb-card.wb-full .wb-board { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.wb-card.wb-full .wb-stage { height: 100%; max-width: 100%; aspect-ratio: 1000 / 600; }
+.cv-card.cv-full .cv-body { flex: 1; min-height: 0; }
+.cv-card.cv-full .cv-body .ck-svg { max-height: calc(100vh - 200px); }
+
+/* ---------- canvas cards ---------- */
+:root, [data-theme="dark"] {
+  --ck-ink: #f3eee6; --ck-white: #ffffff; --ck-muted: #9a9286; --ck-accent: #e07a48; --ck-orange: #e4a270; --ck-yellow: #e8c35a; --ck-green: #7fc48f; --ck-teal: #5fc0b4; --ck-blue: #74a6e0; --ck-purple: #a98fe6; --ck-pink: #e48aab; --ck-red: #e06b5a;
+}
+[data-theme="light"] {
+  --ck-ink: #2b2723; --ck-white: #2b2723; --ck-muted: #857a6d; --ck-accent: #c4673a; --ck-orange: #c9803f; --ck-yellow: #b8901d; --ck-green: #3f8f55; --ck-teal: #2a8f86; --ck-blue: #3a72b8; --ck-purple: #7356c2; --ck-pink: #c0507c; --ck-red: #c2463a;
+}
+
+.cv-card { margin: 8px 0 12px; border-radius: 16px; border: 1px solid var(--line-2); background: var(--surface); overflow: hidden; max-width: 700px; animation: pop .45s var(--ease); }
+.cv-head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 6px 14px; }
+.cv-ic { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+.cv-ic svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.cv-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cv-titles b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-titles span { font-size: 12px; color: var(--text-3); text-transform: capitalize; }
+.cv-body { padding: 4px 12px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.cv-body .ck-svg { width: 100%; height: auto; display: block; max-height: 460px; }
+.cv-flow .cv-body { overflow: auto; }
+.cv-img { max-width: 100%; max-height: 480px; border-radius: 10px; display: block; }
+.cv-caption { padding: 0 16px 12px; font-size: 13.5px; color: var(--text-2); }
+.cv-err { color: var(--accent); font-size: 13px; padding: 12px; }
+.cv-anim { display: flex; align-items: center; gap: 10px; width: 100%; padding: 4px 4px 0; }
+.cv-anim input[type=range] { flex: 1; accent-color: var(--accent); }
+.cv-pval { font-family: var(--mono); font-size: 12.5px; color: var(--text-2); min-width: 86px; text-align: right; }
+
+.ck-svg, .wb-svg { stroke: none; fill: none; stroke-width: 1; }
+.ck-svg { font-family: inherit; }
+.ck-grid line { stroke: var(--line); stroke-width: 1; }
+.ck-tick { font-size: 11px; fill: var(--text-3); }
+.ck-axes line, .ck-base { stroke: var(--text-3); stroke-width: 1.3; }
+.ck-axlabel { font-size: 12px; fill: var(--text-2); font-style: italic; }
+.ck-fn { stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ck-legtext { font-size: 12.5px; fill: var(--text-2); }
+.ck-ptlabel { font-size: 12px; fill: var(--text); font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.ck-bar { opacity: .92; }
+.ck-barval { font-size: 11px; fill: var(--text-2); }
+.ck-slice { stroke: var(--surface); stroke-width: 2; }
+.ck-slicepct { font-size: 12px; font-weight: 700; fill: #fff; }
+.ck-edge { stroke: var(--text-3); stroke-width: 1.6; }
+.ck-arrowhead { fill: var(--text-3); }
+.ck-elabelbg { fill: var(--surface-2); stroke: var(--line-2); }
+.ck-elabel { font-size: 11px; fill: var(--text-2); }
+.ck-nodebox { fill: color-mix(in srgb, var(--c) 16%, var(--surface)); stroke-width: 1.6; }
+.ck-nodetext { font-size: 13px; fill: var(--text); font-weight: 500; }

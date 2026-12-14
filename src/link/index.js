@@ -7,6 +7,8 @@ const { EventEmitter } = require('events');
 const { LinkServer } = require('./server');
 const { CloudflareTunnel, Rendezvous, RelayClient } = require('./transports');
 const P = require('./proto');
+const { LinkCheck } = require('./check'); // v14-E
+const netinfo = require('./netinfo'); // v14-E
 
 const THIRD_PARTY_HOSTS = /(^|\.)ntfy\.sh$/i;
 const REPUBLISH_MS = 6 * 3600 * 1000; // ntfy keeps a note 12 h; refresh well before that
@@ -31,6 +33,9 @@ class PhoneLink extends EventEmitter {
     });
     this.server.on('devices', () => this._changed());
     this.server.on('pairing', () => this._changed());
+    // v14-E: connection test (PC-side checks + a one-time page the phone opens)
+    this.check = new LinkCheck({ server: this.server, onHit: (h) => { this.log(`connection test: phone ${h.ip} reached ${h.via}`); this._changed(); } });
+    this.server.check = this.check;
     this.tunnel = null; this.relay = null; this.rz = null;
     this.on_ = false; this.appState = 'online';
   }
@@ -67,6 +72,7 @@ class PhoneLink extends EventEmitter {
     try { await this.server.start({ port: c.port, lan: c.lan }); }
     catch (e) { this.error = e.message; this.log('could not start: ' + e.message); this._changed(); return this.status(); }
     this.error = '';
+    await this.server.refreshNet().catch(() => {}); // v14-E: know the default-route adapter before the first QR
     if (c.mode === 'cloudflare') {
       this.tunnel = new CloudflareTunnel({ bin: findCloudflared(this.resourcesPath), port: this.server.port, log: (m) => this.log(m), protocol: process.env.ORBIT_CF_PROTOCOL });
       this.tunnel.on('state', () => this._changed());
@@ -99,7 +105,8 @@ class PhoneLink extends EventEmitter {
     await this._stopParts();
   }
   // Network changed (new Wi-Fi, new IP)? Tell paired phones where to look, and refresh the note before ntfy forgets it.
-  _watch() {
+  async _watch() {
+    await this.server.refreshNet().catch(() => {}); // v14-E
     const k = JSON.stringify(this.server.lanUrls());
     if (k !== this._lanKey) { this._lanKey = k; this.publish('network'); this._changed(); }
     else if (this.rz && Date.now() - this.rz.last > REPUBLISH_MS) this.publish('refresh');
@@ -160,8 +167,27 @@ class PhoneLink extends EventEmitter {
       rendezvous: this.rz ? { server: this.cfg.rendezvous, last: this.rz.last, error: this.rz.error } : null,
       pairing: p ? { code: p.code, expires: p.expires, link: p.link, byCode: !!(this.cfg && this.cfg.pairByCode), posted: this.pairPost || '' } : null,
       devices: this.server.devices(), state: this.appState,
+      // v14-E: every address with why it is or isn't used, and the running phone test
+      lanAll: this.on_ && c.lan ? this.server.lanCandidates().map(r => ({ address: r.address, name: r.name, kind: r.kind, usable: r.usable, why: r.why, best: false })).map((r, i, a) => ({ ...r, best: r.usable && a.findIndex(x => x.usable) === i })) : [],
+      test: this.check.info(),
     };
   }
+  // v14-E start
+  async runCheck() {
+    const c = this.cfg || this.config();
+    if (!this.on_) return { issues: [{ level: 'error', text: 'Turn on Phone Link first.' }], candidates: [], probes: [], test: null };
+    await this.server.refreshNet().catch(() => {});
+    const r = await this.check.run({ lan: c.lan, port: c.port, listenError: this.error });
+    if (r.test && r.test.urls[0]) { try { r.test.qr = await this.qr.toDataURL(r.test.urls[0], { errorCorrectionLevel: 'M', margin: 1, scale: 5, color: { dark: '#1a1917', light: '#ffffff' } }); } catch {} }
+    this._changed();
+    return r;
+  }
+  async fixFirewall() {
+    const c = this.cfg || this.config();
+    const r = await netinfo.fixFirewall(process.execPath, this.server.port || c.port);
+    return { ...r, check: await this.runCheck() };
+  }
+  // v14-E end
   _changed() { clearTimeout(this._ct); this._ct = setTimeout(() => this.emit('status', this.status()), 50); }
 
   emitEvent(ch, p) { if (this.on_ && this.server.hasPhones()) this.server.emitEvent(ch, p); }

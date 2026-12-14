@@ -42,7 +42,8 @@ srv.listen(0, async () => {
   const base = `http://127.0.0.1:${srv.address().port}/v1`;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-speed-')); const store = new Store(dir, null);
   store.saveSettings({ baseUrl: base, model: 'm1', apiKey: 'k' });
-  assert(store.getSettings().chatThinking === 'quick', 'chat thinks quickly by default');
+  assert(store.getSettings().chatThinking === 'default', 'chat thinks normally by default (v0.14)'); // v14-A: default back to normal
+  store.saveSettings({ chatThinking: 'quick', autoMemory: false }); // v14-A: this test checks Quick explicitly; no auto-save calls in its request log
   const events = []; const agent = new Agent({ store, emit: (e) => events.push(e), reachOut: () => {} });
   const starts = []; const orig = agent.tools.memory_list; agent.tools.memory_list = async (a) => { starts.push(Date.now()); await new Promise(r => setTimeout(r, 300)); return 'none'; };
   agent.handleUser('hi', []);

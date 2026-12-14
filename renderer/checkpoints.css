@@ -1,0 +1,33 @@
+/* v0.14 Undo chip, File checkpoints list, sandbox duplicates prompt */
+.step .ck-chip { margin-left: 4px; flex: none; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px 0 7px; border-radius: 99px; border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--accent-2); font-size: 12px; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s; }
+.step .ck-chip svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.step .ck-chip:hover:not(:disabled) { background: rgba(196, 103, 58, .28); border-color: var(--accent); }
+.step .ck-chip.done { color: var(--ok); border-color: rgba(127, 182, 133, .45); background: rgba(127, 182, 133, .12); cursor: default; }
+.step .ck-chip.off { color: var(--text-3); border-color: var(--line-2); background: transparent; cursor: default; }
+[data-theme="light"] .step .ck-chip { color: var(--accent-deep); }
+[data-theme="light"] .step .ck-chip.done { color: #3f7a47; }
+
+.ck-confirm, .sb-dupes-card { border: 1px solid var(--accent-line); background: linear-gradient(180deg, var(--accent-soft), transparent 140%); border-radius: var(--radius); padding: 12px 14px; margin: 6px 0 8px 22px; animation: pop .35s var(--ease); }
+.sb-dupes-card { margin: 12px 0 4px; }
+.ck-ct { font-weight: 600; margin-bottom: 4px; }
+.ck-cd { font-size: 13px; color: var(--text-2); line-height: 1.5; }
+.ck-ca { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.ck-ca .primary, .ck-ca .ghost { padding: 6px 14px; font-size: 13px; }
+
+.ck-summary { margin: 2px 0 10px; }
+.ck-list { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow: auto; }
+.ck-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.ck-row.undone { opacity: .6; }
+.ck-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ck-t b { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-t small { margin: 1px 0 0 !important; color: var(--text-3); font-size: 12px; font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-when { flex: none; font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.ck-row .ghost.sm { flex: none; padding: 5px 12px; font-size: 12.5px; white-space: nowrap; }
+
+.sb-dupe-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.sb-dupe { display: flex !important; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); margin: 0 !important; cursor: pointer; }
+.sb-dupe input { margin-top: 3px; accent-color: var(--accent); width: auto !important; }
+.sb-dupe span { display: flex; flex-direction: column; min-width: 0; }
+.sb-dupe b { font-family: var(--mono); font-size: 13px; }
+.sb-dupe small { margin: 2px 0 0 !important; color: var(--text-3); font-size: 12px; overflow-wrap: anywhere; }
+.sb-dupe-note { margin-top: 10px; font-size: 13px; color: var(--text-2); }
